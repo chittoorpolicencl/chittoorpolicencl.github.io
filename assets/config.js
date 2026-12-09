@@ -6,6 +6,7 @@ window.NCL_CONFIG = {
   unitName: "CHITTOOR DISTRICT POLICE",
   appTitle: "NEW CRIMINAL LAWS - 60 & 90 DAYS CASES",
   fromDate: "01-07-2024",            // shown in the abstract title
+  yearFromDate: "01-01-2026",        // reports 11 & 12: abstract of cases with FIR date from this day
   credit: "Designed & Developed by IT Core Team, Chittoor. All rights reserved to spchittoor",
 
   /* Web app URL of the Google Apps Script (ends with /exec).
