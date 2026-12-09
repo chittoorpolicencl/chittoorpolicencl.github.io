@@ -188,7 +188,7 @@
   }
 
   /* Fill_AbstractXX_From_NCLxx */
-  function abstract(records, limit, cfg) {
+  function abstract(records, limit, cfg, fromText) {
     var L = labels(limit), cats = categoryList(L), idx = {}, zero = function () { return [0, 0, 0, 0, 0, 0]; };
     cats.forEach(function (c, i) { idx[c] = i; });
     var byPs = {}, unmatched = {}, unclassified = 0;
@@ -211,7 +211,7 @@
     });
     return {
       title: "NCL REPORTS STATUS - SD WISE & PS WISE ABSTRACT OF - " + limit + " DAYS CASES - FROM " +
-             cfg.fromDate + " TO " + dmy(addDays(records.asOn || todayIso(), -1)),
+             (fromText || cfg.fromDate) + " TO " + dmy(addDays(records.asOn || todayIso(), -1)),
       columns: criteriaList(L), groups: groups, grand: expand(grand), grandTotal: sum(grand),
       unmatched: unmatched, unclassified: unclassified
     };
@@ -229,6 +229,7 @@
       gt: { sheet: "UI_MORETHAN_" + limit + "_DAYS", label: "UI > " + limit + " days", remark: L.gt,
             title: "NEW CRIMINAL LAWS - " + limit + " DAYS INVESTIGATION CASES - UI CASES >" + limit + " DAYS AS ON " },
       all: { sheet: "NCL_" + limit, label: "All cases" },
+      abstractYear: { sheet: "ABSTRACT_" + limit + "_FROM_01-01-2026", label: "Abstract from 01-01-2026" },
       charged: { sheet: "TOTAL_CHARGED_" + limit, label: "Total charged",
                  title: "NEW CRIMINAL LAWS - " + limit + " DAYS CASES - TOTAL CHARGED (FR/CS WITHIN + AFTER " + limit + " DAYS + LAD AT UI STAGE) AS ON " },
       totalui: { sheet: "TOTAL_UI_" + limit, label: "Total UI",
@@ -246,8 +247,14 @@
     var L = labels(limit), grp = criteriaGroups(L);
     lists.charged = recs.filter(function (o) { return grp[L.totalCharged].indexOf(o.remark) >= 0; });
     lists.totalui = recs.filter(function (o) { return grp[L.totalUi].indexOf(o.remark) >= 0; });
+    /* Same abstract, only cases with FIR date on or after cfg.yearFromDate (default 01-01-2026) */
+    var yFrom = parseDayFirst(cfg.yearFromDate || "01-01-2026"), yRecs = recs.filter(function (o) { return o.fd && o.fd >= yFrom; });
+    yRecs.asOn = asOn;
+    defs.abstractYear.sheet = "ABSTRACT_" + limit + "_FROM_" + dmy(yFrom);
+    defs.abstractYear.label = "Abstract from " + dmy(yFrom);
     return { limit: limit, asOn: asOn, labels: labels(limit), defs: defs,
-             records: recs, abstract: abstract(recs, limit, cfg), lists: lists };
+             records: recs, abstract: abstract(recs, limit, cfg), lists: lists,
+             yearFrom: yFrom, abstractYear: abstract(yRecs, limit, cfg, dmy(yFrom)) };
   }
 
   /* ---------- Excel export (ExcelJS is passed in) ----------
@@ -388,12 +395,13 @@
   function allTitle(R) { return "NEW CRIMINAL LAWS - " + R.limit + " DAYS CASES - ALL CASES AS ON " + dmy(R.asOn); }
 
   /* which: array of {limit, key}. rep: {60: build(...), 90: build(...)} */
-  function buildWorkbook(ExcelJS, rep, which, credit, breakAfter) {
-    var wb = new ExcelJS.Workbook();
+  function buildWorkbook(ExcelJS, rep, which, credit, breakAfter, intoWb) {
+    var wb = intoWb || new ExcelJS.Workbook();
     which.forEach(function (w) {
       var R = rep[w.limit]; if (!R) return;
       var d = R.defs[w.key];
       if (w.key === "abstract") addAbstractSheet(wb, d.sheet, R.abstract, credit, breakAfter || "KPM");
+      else if (w.key === "abstractYear") addAbstractSheet(wb, d.sheet, R.abstractYear, credit, breakAfter || "KPM");
       else if (w.key === "charged") addChargedSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.charged, credit);
       else if (w.key === "totalui") addTotalUiSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.totalui, R.labels, credit);
       else if (w.key === "all") addAllSheet(wb, d.sheet, allTitle(R), w.records || R.records, R.labels, credit);
@@ -404,5 +412,5 @@
 
   return { importRows: importRows, compute: compute, abstract: abstract, build: build, labels: labels,
            categoryList: categoryList, criteriaList: criteriaList, wrapLabel: wrapLabel, criteriaGroups: criteriaGroups, allTitle: allTitle, reportDefs: reportDefs, buildWorkbook: buildWorkbook,
-           parseDayFirst: parseDayFirst, dmy: dmy, todayIso: todayIso, isIso: isIso, key: key };
+           parseDayFirst: parseDayFirst, dmy: dmy, addDays: addDays, todayIso: todayIso, isIso: isIso, key: key };
 });
