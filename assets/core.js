@@ -399,9 +399,9 @@
     var wb = intoWb || new ExcelJS.Workbook();
     which.forEach(function (w) {
       var R = rep[w.limit]; if (!R) return;
-      var d = R.defs[w.key];
+      var d = R.defs[w.key]; if (!d) return;            // unknown report: skip instead of failing
       if (w.key === "abstract") addAbstractSheet(wb, d.sheet, R.abstract, credit, breakAfter || "KPM");
-      else if (w.key === "abstractYear") addAbstractSheet(wb, d.sheet, R.abstractYear, credit, breakAfter || "KPM");
+      else if (w.key === "abstractYear") { if (R.abstractYear) addAbstractSheet(wb, d.sheet, R.abstractYear, credit, breakAfter || "KPM"); }
       else if (w.key === "charged") addChargedSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.charged, credit);
       else if (w.key === "totalui") addTotalUiSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.totalui, R.labels, credit);
       else if (w.key === "all") addAllSheet(wb, d.sheet, allTitle(R), w.records || R.records, R.labels, credit);
