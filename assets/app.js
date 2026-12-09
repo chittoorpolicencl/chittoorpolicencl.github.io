@@ -472,8 +472,9 @@
     btn.disabled = true; step("Preparing…");
     loadExcelJS()
       .then(function () { return loadScript("vendor/jspdf.umd.min.js"); })
-      .then(function () { return Promise.all([loadScript("vendor/jspdf.plugin.autotable.min.js"), loadScript("vendor/jszip.min.js"), loadScript("assets/pdf.js")]); })
+      .then(function () { return Promise.all([loadScript("vendor/jspdf.plugin.autotable.min.js"), loadScript("vendor/jszip.min.js"), loadScript("assets/pdf.js?v=20261209b")]); })
       .then(function () {
+        if (!state.rep[60].abstractYear) throw new Error("An old copy of the site is open. Press Ctrl+F5 to reload it, then try again.");
         var X = window.ExcelJS, jsPDF = window.jspdf.jsPDF, P = window.NCLPDF;
         var xl = function (L, key) {
           return function () { return NCL.buildWorkbook(X, state.rep, [{ limit: L, key: key }], "", brk).xlsx.writeBuffer(); };
