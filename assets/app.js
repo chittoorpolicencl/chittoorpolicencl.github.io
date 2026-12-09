@@ -450,7 +450,7 @@
     });
     return excelLoading;
   }
-  /* ---------------- Core Team Reports: 10 numbered files in one ZIP ---------------- */
+  /* ---------------- Core Team Reports: 12 numbered files in one ZIP ---------------- */
   var scripts = {};
   function loadScript(src) {
     if (!scripts[src]) scripts[src] = new Promise(function (ok, fail) {
@@ -480,6 +480,8 @@
         };
         var pdf = function (make) { return function () { return Promise.resolve(make().output("arraybuffer")); }; };
         var R60 = state.rep[60], R90 = state.rep[90];
+        var u = function (iso) { return NCL.dmy(iso).replace(/-/g, "_"); };   // 01_01_2026
+        var yFrom = u(R60.yearFrom), last = u(NCL.addDays(state.asOn, -1));
         var jobs = [
           ["ABSTRACT_60", "pdf", pdf(function () { return P.abstractPdf(jsPDF, R60.abstract, NCL.wrapLabel, brk); })],
           ["UI_LESSTHAN_45_DAYS", "xlsx", xl(60, "lt")],
@@ -490,12 +492,14 @@
           ["UI_BET_75_TO_90_DAYS", "xlsx", xl(90, "bet")],
           ["UI_MORETHAN_90_DAYS", "xlsx", xl(90, "gt")],
           ["UI_GNG_60_DAYS", "pdf", pdf(function () { return P.graveAbstractPdf(jsPDF, state.grave[60], NCL.wrapLabel, brk); })],
-          ["UI_GNG_90_DAYS", "pdf", pdf(function () { return P.graveAbstractPdf(jsPDF, state.grave[90], NCL.wrapLabel, brk); })]
+          ["UI_GNG_90_DAYS", "pdf", pdf(function () { return P.graveAbstractPdf(jsPDF, state.grave[90], NCL.wrapLabel, brk); })],
+          ["ABSTRACT_60_FROM_" + yFrom + "_TO_" + last, "pdf", pdf(function () { return P.abstractPdf(jsPDF, R60.abstractYear, NCL.wrapLabel, brk); }), true],
+          ["ABSTRACT_90_FROM_" + yFrom + "_TO_" + last, "pdf", pdf(function () { return P.abstractPdf(jsPDF, R90.abstractYear, NCL.wrapLabel, brk); }), true]
         ];
         var zip = new window.JSZip(), i = 0;
         var next = function () {
           if (i >= jobs.length) return Promise.resolve();
-          var j = jobs[i], name = (i + 1) + "_" + j[0] + "_" + day + "." + j[1];
+          var j = jobs[i], name = (i + 1) + "_" + j[0] + (j[3] ? "" : "_" + day) + "." + j[1];
           step("Preparing " + (i + 1) + "/" + jobs.length + "…");
           return j[2]().then(function (buf) { zip.file(name, buf); i++; return next(); });
         };
@@ -506,7 +510,7 @@
         a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
         toast("Saved <b>" + name + "</b> in Downloads. Right-click it → <b>Extract All</b> to get the folder " +
-          "<b>NCL_REPORTS_" + day + "</b> with the 10 reports.");
+          "<b>NCL_REPORTS_" + day + "</b> with the 12 reports.");
       })
       .catch(function (e) { alert("Core Team Reports could not be prepared: " + (e.message || e)); })
       .then(function () { btn.disabled = false; btn.textContent = label; });
@@ -560,6 +564,8 @@
         [60, 90].forEach(function (L) { order.forEach(function (v) { which.push({ limit: L, key: v }); }); });
         var wb = NCL.buildWorkbook(X, state.rep, which, "", cfg.abstractPageBreakAfter);
         [60, 90].forEach(function (L) { addGraveSheets(wb, L); });
+        /* abstracts of cases from 01-01-2026 (reports 11 and 12), added at the end */
+        NCL.buildWorkbook(X, state.rep, [{ limit: 60, key: "abstractYear" }, { limit: 90, key: "abstractYear" }], "", cfg.abstractPageBreakAfter, wb);
         return save(wb, "NCL_60_AND_90_DAYS_REPORTS_" + NCL.dmy(state.asOn) + ".xlsx");
       });
     });
