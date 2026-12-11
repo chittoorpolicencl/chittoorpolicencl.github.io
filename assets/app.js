@@ -8,7 +8,7 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   };
-  var VIEWS = ["abstract", "lt", "bet", "gt", "all"];
+  var VIEWS = ["abstract", "due", "lt", "bet", "gt", "all"];
   var GVIEWS = ["a60", "a90", "l60", "l90"];                 // UI - Grave / Non Grave section
   var GLABEL = { a60: "UI Abstract 60 Days Cases", a90: "UI Abstract 90 Days Cases",
                  l60: "60 Days Cases UI >60 Days", l90: "90 Days Cases UI >90 Days" };
@@ -230,7 +230,28 @@
     return remark === L.gt ? "gt" : remark === L.bet ? "bet" : remark === L.lt ? "lt" : "";
   }
 
+  /* Due within 7 days: S.NO, PS, crime no, FIR date, case stage, days completed, target date, days left */
+  function renderDue(R) {
+    var rows = currentRows(R), d = R.defs.due, h = [];
+    h.push('<div class="sheet"><h2>' + esc(d.title + NCL.dmy(R.asOn)) + "</h2>");
+    h.push('<p class="count-line no-print">' + rows.length + " case(s)" + (filtered() ? " match the filters" : "") +
+      " — target date = FIR date + " + R.limit + " days; red = 2 days or less left</p>");
+    if (!rows.length) { h.push('<div class="empty">No cases due within 7 days.</div></div>'); $("view").innerHTML = h.join(""); return; }
+    h.push("<table><thead><tr><th>S.NO</th><th>POLICE STATION</th><th>CRIME NO</th><th>FIR DATE</th><th>CASE STAGE</th>" +
+      "<th>DAYS COMPLETED</th><th>TARGET DATE</th><th>TARGET DAYS<br>(DAYS LEFT)</th><th>SUB_DIV</th></tr></thead><tbody>");
+    rows.forEach(function (o, i) {
+      var cls = o.left <= 2 ? "gt" : o.left <= 4 ? "bet" : "lt";
+      h.push('<tr><td class="num">' + (i + 1) + "</td><td>" + esc(o.ps) + '</td><td class="nw">' + esc(o.fir) +
+        '</td><td class="c nw">' + NCL.dmy(o.fd) + '</td><td class="c">' + o.caseStage + '</td><td class="num">' + o.days +
+        '</td><td class="c nw"><span class="tag ' + cls + '">' + NCL.dmy(o.target) + '</span></td><td class="num"><span class="tag ' + cls + '">' +
+        o.left + (o.left === 0 ? " (today)" : "") + '</span></td><td class="c">' + esc(o.sd) + "</td></tr>");
+    });
+    h.push("</tbody></table></div>");
+    $("view").innerHTML = h.join("");
+  }
+
   function renderList(R) {
+    if (state.view === "due") { renderDue(R); return; }
     var rows = currentRows(R), d = R.defs[state.view], all = state.view === "all", h = [];
     var title = all ? NCL.allTitle(R) : d.title + NCL.dmy(R.asOn);
     h.push('<div class="sheet"><h2>' + esc(title) + "</h2>");
@@ -472,7 +493,7 @@
     btn.disabled = true; step("Preparing…");
     loadExcelJS()
       .then(function () { return loadScript("vendor/jspdf.umd.min.js"); })
-      .then(function () { return Promise.all([loadScript("vendor/jspdf.plugin.autotable.min.js"), loadScript("vendor/jszip.min.js"), loadScript("assets/pdf.js?v=20261209b")]); })
+      .then(function () { return Promise.all([loadScript("vendor/jspdf.plugin.autotable.min.js"), loadScript("vendor/jszip.min.js"), loadScript("assets/pdf.js?v=20261211a")]); })
       .then(function () {
         if (!state.rep[60].abstractYear) throw new Error("An old copy of the site is open. Press Ctrl+F5 to reload it, then try again.");
         var X = window.ExcelJS, jsPDF = window.jspdf.jsPDF, P = window.NCLPDF;
@@ -561,7 +582,7 @@
     busy($("xlAllBtn"), function () {
       return loadExcelJS().then(function (X) {
         var which = [];
-        var order = ["abstract", "charged", "totalui", "lt", "bet", "gt", "all"];
+        var order = ["abstract", "due", "charged", "totalui", "lt", "bet", "gt", "all"];
         [60, 90].forEach(function (L) { order.forEach(function (v) { which.push({ limit: L, key: v }); }); });
         var wb = NCL.buildWorkbook(X, state.rep, which, "", cfg.abstractPageBreakAfter);
         [60, 90].forEach(function (L) { addGraveSheets(wb, L); });

@@ -6,7 +6,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var DAY = 864e5;
+  var DAY = 864e5, DUE_DAYS = 7;
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function isIso(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s); }
   function isoFromUTC(ms) {
@@ -229,6 +229,8 @@
       gt: { sheet: "UI_MORETHAN_" + limit + "_DAYS", label: "UI > " + limit + " days", remark: L.gt,
             title: "NEW CRIMINAL LAWS - " + limit + " DAYS INVESTIGATION CASES - UI CASES >" + limit + " DAYS AS ON " },
       all: { sheet: "NCL_" + limit, label: "All cases" },
+      due: { sheet: "DUE_IN_7_DAYS_" + limit, label: "Due within 7 days",
+             title: "NEW CRIMINAL LAWS - " + limit + " DAYS CASES - UI CASES DUE WITHIN 7 DAYS (TARGET " + limit + " DAYS) AS ON " },
       abstractYear: { sheet: "ABSTRACT_" + limit + "_FROM_01-01-2026", label: "Abstract from 01-01-2026" },
       charged: { sheet: "TOTAL_CHARGED_" + limit, label: "Total charged",
                  title: "NEW CRIMINAL LAWS - " + limit + " DAYS CASES - TOTAL CHARGED (FR/CS WITHIN + AFTER " + limit + " DAYS + LAD AT UI STAGE) AS ON " },
@@ -243,6 +245,14 @@
     var defs = reportDefs(limit), lists = {};
     ["lt", "bet", "gt"].forEach(function (k) {
       lists[k] = recs.filter(function (o) { return o.remark === defs[k].remark; });
+    });
+    /* UI cases whose target date (FIR date + limit days) falls within the next 7 days, most urgent first */
+    lists.due = recs.filter(function (o) {
+      if (o.caseStage !== "UI" || o.days === null) return false;
+      o.target = addDays(o.fd, limit); o.left = limit - o.days;
+      return o.left >= 0 && o.left <= DUE_DAYS;
+    }).sort(function (a, b) {
+      return a.left - b.left || (a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : 0) || (a.ps.toUpperCase() < b.ps.toUpperCase() ? -1 : a.ps.toUpperCase() > b.ps.toUpperCase() ? 1 : 0);
     });
     var L = labels(limit), grp = criteriaGroups(L);
     lists.charged = recs.filter(function (o) { return grp[L.totalCharged].indexOf(o.remark) >= 0; });
@@ -367,6 +377,23 @@
     return ws;
   }
 
+  /* Due within 7 days: UI cases close to the target date; 2 days or less left in red */
+  function addDueSheet(wb, name, title, recs, credit) {
+    var n = 9, ws = sheet(wb, name, [7, 30, 13, 13, 11, 12, 13, 14, 11], 0, credit);
+    titleRow(ws, title, n);
+    headRow(ws, ["S.NO", "POLICE STATION", "CRIME NO", "FIR DATE", "CASE STAGE", "DAYS\nCOMPLETED", "TARGET DATE",
+                 "TARGET DAYS\n(DAYS LEFT)", "SUB_DIV"], 34);
+    var al = ["center", "left", "center", "center", "center", "center", "center", "center", "center"];
+    recs.forEach(function (o, i) {
+      var row = ws.addRow([i + 1, o.ps, o.fir, xlDate(o.fd), o.caseStage, o.days, xlDate(o.target), o.left, o.sd]);
+      row.getCell(4).numFmt = "dd-mm-yyyy"; row.getCell(7).numFmt = "dd-mm-yyyy"; row.getCell(3).numFmt = "@";
+      styleRow(row, n, { align: al, fill: i % 2 ? C.zebra : null, red: o.left <= 2 ? [7, 8] : null, shade: [8] });
+    });
+    ws.pageSetup.printTitlesRow = "1:2";
+    ws.views = [{ state: "frozen", ySplit: 2 }];
+    return ws;
+  }
+
   /* Abstract: two Legal landscape pages, page 1 ends after the "page break" sub-division's total row */
   function addAbstractSheet(wb, name, ab, credit, breakAfter) {
     var n = 11, SUM = [3, 7], RED = [10], GREEN = [9], al = ["center", "left"], ROW = 19;
@@ -402,6 +429,7 @@
       var d = R.defs[w.key]; if (!d) return;            // unknown report: skip instead of failing
       if (w.key === "abstract") addAbstractSheet(wb, d.sheet, R.abstract, credit, breakAfter || "KPM");
       else if (w.key === "abstractYear") { if (R.abstractYear) addAbstractSheet(wb, d.sheet, R.abstractYear, credit, breakAfter || "KPM"); }
+      else if (w.key === "due") addDueSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.due, credit);
       else if (w.key === "charged") addChargedSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.charged, credit);
       else if (w.key === "totalui") addTotalUiSheet(wb, d.sheet, d.title + dmy(R.asOn), w.records || R.lists.totalui, R.labels, credit);
       else if (w.key === "all") addAllSheet(wb, d.sheet, allTitle(R), w.records || R.records, R.labels, credit);
